@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>图片 CORS 接口测试</title>
+  <style>
+    body { font-family: system-ui, "Segoe UI", sans-serif; background: #f5f6fa; margin: 0; padding: 32px; color: #222; }
+    h1 { margin-top: 0; }
+    .card { background: #fff; border-radius: 10px; padding: 20px 24px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,.06); max-width: 720px; }
+    .card h2 { font-size: 16px; margin: 0 0 4px; }
+    code { background: #eef1f6; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+    .row { display: flex; gap: 20px; align-items: flex-start; margin-top: 12px; flex-wrap: wrap; }
+    img { border-radius: 6px; display: block; }
+    canvas { border-radius: 6px; display: block; }
+    button { border: 0; background: #3b5bdb; color: #fff; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; margin-right: 8px; margin-top: 12px; }
+    button:hover { background: #2f4ac0; }
+    pre.result { background: #111418; color: #9fe8a2; padding: 10px 12px; border-radius: 6px; min-height: 20px; font-size: 12px; white-space: pre-wrap; }
+    .note { max-width: 720px; font-size: 13px; color: #666; line-height: 1.7; }
+  </style>
+</head>
+<body>
+  <h1>图片 CORS 接口测试</h1>
+
+  <section class="card">
+    <h2>接口 1：<code>/api/image-cors</code>（带 <code>Access-Control-Allow-Origin: *</code>）</h2>
+    <div class="row">
+      <img src="/api/image-cors" alt="带 CORS 的图片">
+      <div>
+        <button onclick="checkHeaders('/api/image-cors', 'r1')">fetch 检测响应头</button>
+        <button onclick="canvasCheck('/api/image-cors', 'c1', 'r1')">canvas 像素测试</button>
+        <pre class="result" id="r1"></pre>
+        <canvas id="c1" style="display:none"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>接口 2：<code>/api/image-no-cors</code>（不配置任何 CORS 头）</h2>
+    <div class="row">
+      <img src="/api/image-no-cors" alt="不带 CORS 的图片">
+      <div>
+        <button onclick="checkHeaders('/api/image-no-cors', 'r2')">fetch 检测响应头</button>
+        <button onclick="canvasCheck('/api/image-no-cors', 'c2', 'r2')">canvas 像素测试</button>
+        <pre class="result" id="r2"></pre>
+        <canvas id="c2" style="display:none"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <p class="note">
+    提示：在本网页（同源）下两个接口表现一致。若在其他域名的页面中跨域引用这两个接口，
+    差异就会显现：接口 1 可以被 <code>fetch</code> 读取、<code>crossOrigin="anonymous"</code> 后可读 canvas 像素；
+    接口 2 的 <code>fetch</code> 会被浏览器拦截，画布会被污染（tainted）而无法读取像素。
+  </p>
+
+  <script>
+    async function checkHeaders(url, outId) {
+      const out = document.getElementById(outId);
+      try {
+        const res = await fetch(url);
+        const acao = res.headers.get('access-control-allow-origin');
+        out.textContent = 'HTTP ' + res.status +
+          ' | Content-Type: ' + res.headers.get('content-type') +
+          '\nAccess-Control-Allow-Origin: ' + (acao || '（未配置）');
+      } catch (err) {
+        out.textContent = '请求被浏览器拦截：' + err.message;
+      }
+    }
+
+    function canvasCheck(url, canvasId, outId) {
+      const out = document.getElementById(outId);
+      const canvas = document.getElementById(canvasId);
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function () {
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        try {
+          const px = ctx.getImageData(0, 0, 1, 1).data;
+          out.textContent += '\ncanvas 读取像素：成功，左上角 RGBA(' + px.join(', ') + ')';
+        } catch (e) {
+          out.textContent += '\ncanvas 读取像素：失败（画布已被跨域图片污染）';
+        }
+      };
+      img.onerror = function () {
+        out.textContent += '\n图片加载失败（跨域且带 crossOrigin 属性时，无 CORS 头的图片会加载失败）';
+      };
+      img.src = url;
+    }
+  </script>
+</body>
+</html>

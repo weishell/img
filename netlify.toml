@@ -1,0 +1,19 @@
+[build]
+  publish = "public"
+
+[functions]
+  directory = "netlify/functions"
+
+# 友好的接口路径 -> Serverless Function
+[[redirects]]
+  from = "/api/image-cors"
+  to = "/.netlify/functions/image-cors"
+  status = 200
+
+[[redirects]]
+  from = "/api/image-no-cors"
+  to = "/.netlify/functions/image-no-cors"
+  status = 200
+
+[dev]
+  port = 8888
